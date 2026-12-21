@@ -1,4 +1,5 @@
 import { TableSocket } from "./socket.js";
+import { LocalTableSession } from "./local_game.js";
 import { TableView } from "./table_view.js";
 import { ChatController } from "./chat.js";
 import { sounds } from "./audio.js";
@@ -45,10 +46,14 @@ class BlackjackApp {
     this.gameView = document.getElementById("game-view");
 
     // Lobby
+    this.tabSoloBtn = document.getElementById("tab-solo-btn");
     this.tabJoinBtn = document.getElementById("tab-join-btn");
     this.tabCreateBtn = document.getElementById("tab-create-btn");
+    this.soloForm = document.getElementById("solo-form");
     this.joinForm = document.getElementById("join-form");
     this.createForm = document.getElementById("create-form");
+    this.soloNameInput = document.getElementById("solo-name");
+    this.soloDecksSelect = document.getElementById("solo-decks");
     this.joinNameInput = document.getElementById("join-name");
     this.joinCodeInput = document.getElementById("join-code");
     this.createNameInput = document.getElementById("create-name");
@@ -127,27 +132,34 @@ class BlackjackApp {
       this.tabJoinBtn.click();
     }
     if (this.playerName) {
+      this.soloNameInput.value = this.playerName;
       this.joinNameInput.value = this.playerName;
       this.createNameInput.value = this.playerName;
     }
+    if (!roomParam && window.location.hostname.endsWith("github.io")) {
+      this.selectLobbyTab("solo");
+    }
+  }
+
+  selectLobbyTab(tab) {
+    const map = {
+      solo: [this.tabSoloBtn, this.soloForm],
+      join: [this.tabJoinBtn, this.joinForm],
+      create: [this.tabCreateBtn, this.createForm]
+    };
+    Object.entries(map).forEach(([key, [btn, form]]) => {
+      const active = key === tab;
+      btn.classList.toggle("active", active);
+      form.classList.toggle("active", active);
+    });
   }
 
   bindEvents() {
-    // Lobby tab switching
-    this.tabJoinBtn.addEventListener("click", () => {
-      this.tabJoinBtn.classList.add("active");
-      this.tabCreateBtn.classList.remove("active");
-      this.joinForm.classList.add("active");
-      this.createForm.classList.remove("active");
-    });
-    this.tabCreateBtn.addEventListener("click", () => {
-      this.tabCreateBtn.classList.add("active");
-      this.tabJoinBtn.classList.remove("active");
-      this.createForm.classList.add("active");
-      this.joinForm.classList.remove("active");
-    });
+    this.tabSoloBtn.addEventListener("click", () => this.selectLobbyTab("solo"));
+    this.tabJoinBtn.addEventListener("click", () => this.selectLobbyTab("join"));
+    this.tabCreateBtn.addEventListener("click", () => this.selectLobbyTab("create"));
 
-    // Forms
+    this.soloForm.addEventListener("submit", (e) => this.handleSoloSubmit(e));
     this.joinForm.addEventListener("submit", (e) => this.handleJoinSubmit(e));
     this.createForm.addEventListener("submit", (e) => this.handleCreateSubmit(e));
 
@@ -291,6 +303,7 @@ class BlackjackApp {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ host_name: name, deck_count: decks })
       });
+      if (!res.ok) throw new Error("Multiplayer server unavailable here. Switch to Play Solo, or run python run.py locally.");
       const data = await res.json();
       if (data.room_code) {
         this.enterRoom(data.room_code);
@@ -330,7 +343,43 @@ class BlackjackApp {
     }
   }
 
+  handleSoloSubmit(e) {
+    e.preventDefault();
+    const name = this.soloNameInput.value.trim() || "Player";
+    const decks = parseInt(this.soloDecksSelect.value, 10) || 6;
+    this.playerName = name;
+    localStorage.setItem("bj_player_name", name);
+    this.enterSoloMode(decks);
+  }
+
+  enterSoloMode(deckCount) {
+    this.roomCode = "SOLO";
+    this.navRoomCode.textContent = "SOLO";
+    this.btnCopyLink.classList.add("hidden");
+    this.lobbyScreen.classList.add("hidden");
+    this.gameView.classList.remove("hidden");
+
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    if (this.socket) this.socket.disconnect();
+
+    this.socket = new LocalTableSession(this.playerId, this.playerName, deckCount, {
+      onTableState: (state) => this.handleStateUpdate(state),
+      onTimerTick: (data) => this.handleTimerTick(data.time_remaining),
+      onChatMessage: (msg) => this.chatController?.addMessage(msg),
+      onEmojiReaction: (data) => this.chatController?.triggerEmoji(data.player_id, data.emoji)
+    });
+
+    if (!this.chatController) {
+      this.chatController = new ChatController(this.socket);
+    } else {
+      this.chatController.setSocket(this.socket);
+    }
+    this.socket.connect();
+  }
+
   enterRoom(roomCode) {
+    this.btnCopyLink.classList.remove("hidden");
     this.roomCode = roomCode.toUpperCase();
     this.navRoomCode.textContent = this.roomCode;
     window.history.replaceState({}, "", `/?room=${this.roomCode}`);
@@ -405,7 +454,7 @@ class BlackjackApp {
     if (["BETTING", "PLAYER_TURNS", "ROUND_RESULT"].includes(state.phase) && state.time_remaining > 0) {
       this.phaseTimerSec.textContent = state.time_remaining;
       this.phaseTimerDisplay.classList.remove("hidden");
-    } else if (!["BETTING", "PLAYER_TURNS", "ROUND_RESULT"].includes(state.phase)) {
+    } else {
       this.phaseTimerDisplay.classList.add("hidden");
     }
 
@@ -626,10 +675,15 @@ class BlackjackApp {
     this.historyContent.innerHTML = `<p class="text-muted">Loading history...</p>`;
 
     try {
-      const res = await fetch(`/api/rooms/${this.roomCode}/history`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const list = data.history || [];
+      let list;
+      if (this.socket?.isLocal) {
+        list = this.socket.getHistory();
+      } else {
+        const res = await fetch(`/api/rooms/${this.roomCode}/history`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        list = data.history || [];
+      }
 
       if (list.length === 0) {
         this.historyContent.innerHTML = `<p class="text-muted">No rounds completed yet in this table session.</p>`;

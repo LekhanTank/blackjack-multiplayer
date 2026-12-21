@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
@@ -21,9 +21,27 @@
       </div>
 
       <div class="lobby-tabs">
+        <button id="tab-solo-btn" class="tab-btn">Play Solo</button>
         <button id="tab-join-btn" class="tab-btn active">Join Table</button>
         <button id="tab-create-btn" class="tab-btn">Create Table</button>
       </div>
+
+      <form id="solo-form" class="lobby-form">
+        <div class="form-group">
+          <label for="solo-name">Your Display Name</label>
+          <input type="text" id="solo-name" placeholder="e.g. AceHigh" maxlength="16" required autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="solo-decks">Shoe Decks</label>
+          <select id="solo-decks">
+            <option value="6" selected>6 Decks (Standard Shoe)</option>
+            <option value="4">4 Decks</option>
+            <option value="8">8 Decks</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-gold btn-large">Play vs. Dealer</button>
+        <p class="text-muted" style="font-size:12px;text-align:center;margin-top:4px;">Runs entirely in your browser (no server needed). Run <code>python run.py</code> locally for multiplayer.</p>
+      </form>
 
       <!-- JOIN FORM -->
       <form id="join-form" class="lobby-form active">
@@ -409,6 +427,6 @@
   <div id="toast" class="toast hidden">Notification message</div>
 
   <!-- APPLICATION SCRIPTS -->
-  <script type="module" src="/static/js/app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

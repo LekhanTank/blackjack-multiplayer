@@ -168,8 +168,12 @@ async def websocket_endpoint(websocket: WebSocket, room_code: str, player_id: st
         await room.handle_disconnect(player_id)
 
 
-# Mount static assets from frontend
+# Mount frontend directories at both relative and /static paths
 if os.path.isdir(FRONTEND_DIR):
+    for subdir in ("css", "js"):
+        sub_path = os.path.join(FRONTEND_DIR, subdir)
+        if os.path.isdir(sub_path):
+            app.mount(f"/{subdir}", StaticFiles(directory=sub_path), name=subdir)
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
     @app.get("/")
