@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Multiplayer Blackjack</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+  <!-- LOBBY SCREEN OVERLAY -->
+  <div id="lobby-screen" class="screen-overlay">
+    <div class="lobby-card">
+      <div class="casino-logo">
+        <div class="suits-banner">♠ ♥ ♦ ♣</div>
+        <h1>Blackjack</h1>
+        <p class="subtitle">Multiplayer Table</p>
+      </div>
+
+      <div class="lobby-tabs">
+        <button id="tab-join-btn" class="tab-btn active">Join Table</button>
+        <button id="tab-create-btn" class="tab-btn">Create Table</button>
+      </div>
+
+      <!-- JOIN FORM -->
+      <form id="join-form" class="lobby-form active">
+        <div class="form-group">
+          <label for="join-name">Your Display Name</label>
+          <input type="text" id="join-name" placeholder="e.g. AceHigh" maxlength="16" required autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="join-code">Table Room Code</label>
+          <input type="text" id="join-code" placeholder="e.g. LUCKY7" maxlength="8" style="text-transform: uppercase;" required autocomplete="off">
+        </div>
+        <button type="submit" class="btn btn-gold btn-large">Take a Seat</button>
+      </form>
+
+      <!-- CREATE FORM -->
+      <form id="create-form" class="lobby-form">
+        <div class="form-group">
+          <label for="create-name">Host Display Name</label>
+          <input type="text" id="create-name" placeholder="e.g. DealerDan" maxlength="16" required autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="create-decks">Shoe Decks</label>
+          <select id="create-decks">
+            <option value="6" selected>6 Decks (Standard Casino Shoe)</option>
+            <option value="4">4 Decks</option>
+            <option value="8">8 Decks</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-gold btn-large">Create Private Table</button>
+      </form>
+
+      <div class="lobby-rules-preview">
+        <span>Dealer stands on 17</span> • <span>Blackjack pays 3:2</span> • <span>Split & Double Down</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN GAME VIEW -->
+  <div id="game-view" class="game-container hidden">
+
+    <!-- TOP NAVIGATION BAR -->
+    <header class="top-nav">
+      <div class="nav-left">
+        <div class="room-pill">
+          <span class="room-label">ROOM</span>
+          <span id="nav-room-code" class="room-code">------</span>
+          <button id="btn-copy-link" class="icon-btn-text" title="Copy invite link">
+            <span class="btn-text">Invite</span>
+          </button>
+        </div>
+        <div class="shoe-pill" title="Remaining cards in shoe">
+          <span id="nav-shoe-cards">--- cards</span>
+          <span id="nav-cut-card" class="cut-indicator hidden" title="Cut card reached — reshuffles next round">Reshuffle soon</span>
+        </div>
+      </div>
+
+      <div class="nav-center">
+        <div id="phase-badge" class="phase-badge">LOBBY</div>
+        <div id="phase-timer-display" class="phase-timer hidden">
+          <span id="phase-timer-sec">0</span>s
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <button id="btn-theme-toggle" class="icon-btn" title="Felt theme" aria-label="Felt theme">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"></path></svg>
+        </button>
+        <button id="btn-sound-toggle" class="icon-btn" title="Toggle sound" aria-label="Toggle sound">On</button>
+        <button id="btn-history" class="icon-btn" title="Hand history" aria-label="Hand history">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><polyline points="3 3 3 8 8 8"></polyline><polyline points="12 7 12 12 15 14"></polyline></svg>
+        </button>
+        <button id="btn-host-settings" class="icon-btn hidden" title="Host settings" aria-label="Host settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+        <button id="btn-chat-toggle" class="icon-btn badge-btn" title="Table chat" aria-label="Table chat">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          <span id="chat-unread-badge" class="unread-badge hidden">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- CASINO FELT TABLE -->
+    <main id="table-felt" class="table-felt theme-emerald">
+      <!-- Leather Armrest Outer Rail -->
+      <div class="table-armrest-rail"></div>
+      <div class="table-wood-inlay"></div>
+
+      <!-- Felt Markings -->
+      <div class="felt-rail"></div>
+      <div class="felt-insurance-arc">
+        <span class="insurance-text">BLACKJACK PAYS 3 TO 2</span>
+      </div>
+      <div class="felt-center-markings">
+        <div class="dealer-text">DEALER STANDS ON ALL 17s</div>
+        <div class="bj-payout-text">SPLIT · DOUBLE DOWN · SURRENDER</div>
+      </div>
+
+      <!-- Center Table Announcement -->
+      <div id="table-announcement" class="table-announcement">
+        <span id="announcement-text">Welcome to the Table</span>
+      </div>
+
+      <!-- DEALER SECTION -->
+      <div class="dealer-area">
+        <!-- Dealer Discard Tray (Left) -->
+        <div class="table-accessory discard-tray" title="Discard Tray">
+          <div class="tray-inner">
+            <span class="tray-label">DISCARD</span>
+          </div>
+        </div>
+
+        <div class="dealer-center-cluster">
+          <div class="dealer-chip-rack" title="House Chip Rack">
+            <div class="chip-rack-column red-col"><span></span><span></span><span></span><span></span></div>
+            <div class="chip-rack-column green-col"><span></span><span></span><span></span><span></span></div>
+            <div class="chip-rack-column black-col"><span></span><span></span><span></span><span></span></div>
+            <div class="chip-rack-column purple-col"><span></span><span></span><span></span><span></span></div>
+            <div class="chip-rack-column gold-col"><span></span><span></span><span></span><span></span></div>
+          </div>
+
+          <div class="dealer-info">
+            <div class="dealer-avatar">D</div>
+            <div class="dealer-name">DEALER</div>
+            <div id="dealer-score-badge" class="score-badge hidden">0</div>
+          </div>
+          <div id="dealer-cards" class="cards-container">
+            <!-- Dealer cards injected here -->
+          </div>
+        </div>
+
+        <!-- Dealer Shoe (Right) -->
+        <div class="table-accessory card-shoe" title="Card Shoe">
+          <div class="shoe-inner">
+            <div class="shoe-angled-top"></div>
+            <div class="shoe-slot"></div>
+            <span class="shoe-label">SHOE</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PLAYERS ARC (7 SEATS WITH ON-FELT BETTING CIRCLES) -->
+      <div id="seats-container" class="seats-container">
+        <!-- 7 Seats (Seat 0 to 6) injected via JS -->
+      </div>
+    </main>
+
+    <!-- BOTTOM ACTION & BETTING CONSOLE -->
+    <footer class="action-console">
+      
+      <!-- TURN COUNTDOWN BAR -->
+      <div id="turn-timer-bar" class="turn-timer-bar hidden">
+        <div id="turn-timer-progress" class="turn-timer-progress"></div>
+      </div>
+
+      <!-- BETTING CONTROLS (Displayed during BETTING phase) -->
+      <div id="betting-controls" class="controls-panel hidden">
+        <div class="betting-info">
+          <div class="chip-balance-display">
+            Your Balance: <strong id="user-chip-balance">$1,000</strong>
+          </div>
+          <div class="current-bet-display">
+            Current Bet: <strong id="user-current-bet">$0</strong>
+          </div>
+        </div>
+
+        <div class="chip-selector">
+          <button class="chip-token chip-10" data-value="10">$10</button>
+          <button class="chip-token chip-25" data-value="25">$25</button>
+          <button class="chip-token chip-50" data-value="50">$50</button>
+          <button class="chip-token chip-100" data-value="100">$100</button>
+          <button class="chip-token chip-500" data-value="500">$500</button>
+        </div>
+
+        <div class="betting-actions">
+          <button id="btn-clear-bet" class="btn btn-secondary">Clear</button>
+          <button id="btn-double-bet" class="btn btn-secondary">2x Bet</button>
+          <button id="btn-repeat-bet" class="btn btn-secondary">Repeat Bet</button>
+          <button id="btn-confirm-bet" class="btn btn-gold btn-action-main">Deal / Ready</button>
+        </div>
+      </div>
+
+      <!-- PLAYER ACTION CONTROLS (Displayed during player's turn) -->
+      <div id="player-action-controls" class="controls-panel hidden">
+        <div class="action-status-label" id="action-turn-label">YOUR TURN</div>
+        <div class="action-buttons-grid">
+          <button id="btn-hit" class="btn btn-action btn-hit">
+            <span class="btn-label">HIT</span>
+          </button>
+          <button id="btn-stand" class="btn btn-action btn-stand">
+            <span class="btn-label">STAND</span>
+          </button>
+          <button id="btn-double" class="btn btn-action btn-double">
+            <span class="btn-label">DOUBLE</span>
+          </button>
+          <button id="btn-split" class="btn btn-action btn-split">
+            <span class="btn-label">SPLIT</span>
+          </button>
+          <button id="btn-surrender" class="btn btn-action btn-surrender">
+            <span class="btn-label">SURRENDER</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SPECTATOR / WAITING BANNER -->
+      <div id="spectator-banner" class="spectator-banner">
+        <span id="spectator-msg">Waiting for next round...</span>
+        <button id="btn-host-force-start" class="btn btn-gold btn-sm hidden">Start Round</button>
+      </div>
+
+    </footer>
+
+  </div>
+
+  <!-- CHAT DRAWER -->
+  <aside id="chat-drawer" class="chat-drawer closed">
+    <div class="chat-header">
+      <h3>Table Chat</h3>
+      <button id="btn-close-chat" class="icon-close">✕</button>
+    </div>
+    <div id="chat-messages" class="chat-messages">
+      <!-- Chat bubbles -->
+    </div>
+    <!-- Quick Emoji Bar -->
+    <div class="emoji-bar">
+      <button class="btn-emoji" data-emoji="🔥">🔥</button>
+      <button class="btn-emoji" data-emoji="🤑">🤑</button>
+      <button class="btn-emoji" data-emoji="🃏">🃏</button>
+      <button class="btn-emoji" data-emoji="😭">😭</button>
+      <button class="btn-emoji" data-emoji="👏">👏</button>
+      <button class="btn-emoji" data-emoji="🍀">🍀</button>
+      <button class="btn-emoji" data-emoji="💥">💥</button>
+      <button class="btn-emoji" data-emoji="💀">💀</button>
+    </div>
+    <form id="chat-form" class="chat-input-bar">
+      <input type="text" id="chat-input" placeholder="Say something to the table..." maxlength="150" autocomplete="off">
+      <button type="submit" class="btn btn-gold">Send</button>
+    </form>
+  </aside>
+
+  <!-- HAND HISTORY MODAL -->
+  <div id="history-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Hand History</h2>
+        <button class="modal-close" id="btn-close-history">✕</button>
+      </div>
+      <div id="history-content" class="modal-body history-list">
+        <p class="text-muted">No rounds completed yet in this session.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLE FELT COLOR THEME MODAL -->
+  <div id="theme-modal" class="modal-overlay hidden">
+    <div class="modal-card theme-card">
+      <div class="modal-header">
+        <h2>Table Felt Color</h2>
+        <button class="modal-close" id="btn-close-theme">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted" style="margin-bottom: 16px; font-size: 13px;">Select your authentic casino table felt color:</p>
+        <div class="theme-grid">
+          <button class="theme-option" data-theme="emerald">
+            <span class="theme-swatch swatch-emerald"></span>
+            <div class="theme-meta">
+              <strong class="theme-name">Classic Emerald</strong>
+              <span class="theme-sub">Standard Casino Green</span>
+            </div>
+          </button>
+          <button class="theme-option" data-theme="burgundy">
+            <span class="theme-swatch swatch-burgundy"></span>
+            <div class="theme-meta">
+              <strong class="theme-name">Monaco Burgundy</strong>
+              <span class="theme-sub">Royal Velvet Crimson</span>
+            </div>
+          </button>
+          <button class="theme-option" data-theme="sapphire">
+            <span class="theme-swatch swatch-sapphire"></span>
+            <div class="theme-meta">
+              <strong class="theme-name">Vegas Sapphire</strong>
+              <span class="theme-sub">Deep Midnight Blue</span>
+            </div>
+          </button>
+          <button class="theme-option" data-theme="obsidian">
+            <span class="theme-swatch swatch-obsidian"></span>
+            <div class="theme-meta">
+              <strong class="theme-name">Obsidian VIP</strong>
+              <span class="theme-sub">High-Roller Charcoal</span>
+            </div>
+          </button>
+          <button class="theme-option" data-theme="amethyst">
+            <span class="theme-swatch swatch-amethyst"></span>
+            <div class="theme-meta">
+              <strong class="theme-name">Imperial Amethyst</strong>
+              <span class="theme-sub">Regal Royal Purple</span>
+            </div>
+          </button>
+          <button class="theme-option" data-theme="cognac">
+            <span class="theme-swatch swatch-cognac"></span>
+            <div class="theme-meta">
+              <strong class="theme-name">Monte Carlo Amber</strong>
+              <span class="theme-sub">Warm Cognac Leather</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOST SETTINGS MODAL -->
+  <div id="host-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Host Table Settings</h2>
+        <button class="modal-close" id="btn-close-host">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="host-settings-form">
+          <div class="form-group">
+            <label for="host-deck-count">Shoe Deck Count</label>
+            <select id="host-deck-count">
+              <option value="4">4 Decks</option>
+              <option value="6" selected>6 Decks (Standard)</option>
+              <option value="8">8 Decks</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="host-table-theme">Table Felt Color</label>
+            <select id="host-table-theme">
+              <option value="emerald">Classic Emerald Green</option>
+              <option value="burgundy">Monaco Burgundy Red</option>
+              <option value="sapphire">Vegas Sapphire Blue</option>
+              <option value="obsidian">Obsidian VIP Charcoal</option>
+              <option value="amethyst">Imperial Amethyst Purple</option>
+              <option value="cognac">Monte Carlo Cognac Amber</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="host-turn-timeout">Turn Timer (seconds)</label>
+            <input type="number" id="host-turn-timeout" min="10" max="60" value="20">
+          </div>
+          <div class="form-group">
+            <label for="host-bet-timeout">Betting Timer (seconds)</label>
+            <input type="number" id="host-bet-timeout" min="5" max="30" value="15">
+          </div>
+          <button type="submit" class="btn btn-gold">Save Settings</button>
+        </form>
+
+        <hr class="divider">
+
+        <h3>Table Operations</h3>
+        <div class="host-actions-row">
+          <button id="btn-host-reset-chips" class="btn btn-danger">Reset All Chip Balances ($1,000)</button>
+        </div>
+
+        <hr class="divider">
+
+        <h3>Player Management</h3>
+        <div id="host-player-list" class="host-player-list">
+          <!-- List of players with kick buttons -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROUND RESULTS OVERLAY -->
+  <div id="round-results-modal" class="modal-overlay hidden">
+    <div class="modal-card results-card">
+      <div class="results-header">
+        <h2>Round Complete</h2>
+        <span class="results-countdown">Next round in <strong id="results-sec-left">7</strong>s</span>
+      </div>
+      <div id="results-table-summary" class="modal-body">
+        <!-- Injected round summary cards -->
+      </div>
+      <div class="modal-footer">
+        <button id="btn-close-results" class="btn btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="toast hidden">Notification message</div>
+
+  <!-- APPLICATION SCRIPTS -->
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
